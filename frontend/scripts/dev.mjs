@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
+import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 
 const project = new URL('../../', import.meta.url)
@@ -25,17 +26,13 @@ const backend = spawn(python, ['-B', '-m', 'uvicorn', 'backend.app:app', '--host
   cwd: project,
   stdio: 'inherit',
 })
-const frontend = spawn(process.execPath, [fileURLToPath(new URL('../node_modules/vite/bin/vite.js', import.meta.url)), ...process.argv.slice(2)], {
-  cwd: new URL('../', import.meta.url),
-  stdio: 'inherit',
-})
-
+let frontend
 let stopping = false
 function stop(code) {
   if (stopping) return
   stopping = true
   backend.kill()
-  frontend.kill()
+  frontend?.kill()
   process.exitCode = code
 }
 
@@ -43,11 +40,39 @@ backend.on('error', (error) => {
   console.error(`Could not start FastAPI: ${error.message}`)
   stop(1)
 })
-frontend.on('error', (error) => {
-  console.error(`Could not start Vite: ${error.message}`)
-  stop(1)
-})
 backend.on('exit', (code) => stop(code ?? 1))
-frontend.on('exit', (code) => stop(code ?? 1))
 process.on('SIGINT', () => stop(0))
 process.on('SIGTERM', () => stop(0))
+
+// Uvicorn loads the dataset before it accepts requests. Only expose Vite once the API responds.
+const apiURL = `http://127.0.0.1:${port}/api/dashboard`
+const deadline = Date.now() + 30_000
+while (!stopping) {
+  const response = await fetch(apiURL, { signal: AbortSignal.timeout(2000) }).catch(() => null)
+  if (response) {
+    await response.body?.cancel()
+    if (!response.ok) {
+      console.error(`FastAPI startup check returned HTTP ${response.status} at ${apiURL}`)
+      stop(1)
+    }
+    break
+  }
+  if (Date.now() >= deadline) {
+    console.error(`Timed out waiting for FastAPI at ${apiURL}`)
+    stop(1)
+    break
+  }
+  await delay(100)
+}
+
+if (!stopping) {
+  frontend = spawn(process.execPath, [fileURLToPath(new URL('../node_modules/vite/bin/vite.js', import.meta.url)), ...process.argv.slice(2)], {
+    cwd: new URL('../', import.meta.url),
+    stdio: 'inherit',
+  })
+  frontend.on('error', (error) => {
+    console.error(`Could not start Vite: ${error.message}`)
+    stop(1)
+  })
+  frontend.on('exit', (code) => stop(code ?? 1))
+}

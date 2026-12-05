@@ -1,6 +1,6 @@
 # Signal · Service usage
 
-Signal is a React and TypeScript dashboard for the FastAPI service in `../backend`. It shows request volume, weighted error rate, and valid cost for the current filters. Use the regression callout or a service name in the breakdown to jump to its charts and daily records.
+Signal is a React and TypeScript dashboard for the FastAPI service in `../backend`. It shows request volume, weighted error rate, and valid cost for the current filters. Select a service to compare two periods and explore its daily trends.
 
 ## Run locally
 
@@ -46,12 +46,12 @@ npx playwright install chromium
 npm run test
 ```
 
-The two tests use the assignment dataset. Playwright starts and stops Vite on port 5179 and FastAPI on port 8019 for each test run.
+The two tests use the assignment dataset. Playwright starts Vite on port 5179 and FastAPI on port 8019 and stops the servers it starts. Local runs can also reuse a dashboard already serving the test URL, including one started by the Playwright editor extension.
 
 ## Reading the metrics
 
 - The dataset quality panel lists records the API deduplicated or excluded, as well as missing latency and invalid cost. A dash represents an unavailable value.
 - Daily error rates divide total errors by total requests for that service and day. The latency chart leaves gaps for missing observations or days with multiple regional p95 values, since separate percentiles cannot be combined into a service-wide p95.
-- The regression callout uses the API’s comparison of two complete seven-day windows within the selected range.
+- Under Service trends, choose baseline and comparison dates anywhere in the dataset. Both ranges include their endpoints. The comparison reports the change in weighted error rate in percentage points and the change in average observed daily p95 in milliseconds.
 
 With more time, I would add a linked date cursor to the two charts so an operator can compare error rate and latency for the same day in one gesture.

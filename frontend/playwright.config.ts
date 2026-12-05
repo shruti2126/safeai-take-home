@@ -9,5 +9,6 @@ export default defineConfig({
     command: 'node scripts/dev.mjs --host 127.0.0.1 --port 5179 --strictPort',
     env: { DASHBOARD_API_PORT: '8019' },
     url: `${baseURL}/api/dashboard`,
+    reuseExistingServer: !process.env.CI,
   },
 })

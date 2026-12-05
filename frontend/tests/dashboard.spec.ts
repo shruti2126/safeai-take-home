@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('compare service costs and investigate the search regression', async ({ page }) => {
+test('compare service costs and select two custom periods for search', async ({ page }) => {
   await page.goto('/')
   const metrics = page.getByRole('region', { name: 'Key metrics' })
   await expect(metrics.getByText('44,229,319', { exact: true })).toBeVisible()
@@ -15,9 +15,20 @@ test('compare service costs and investigate the search regression', async ({ pag
   const chartService = page.getByLabel('Service to chart')
   await expect(chartService).toHaveValue('web-gateway')
 
-  await expect(page.getByRole('heading', { name: 'search error rate increased' })).toBeVisible()
-  await page.getByRole('button', { name: 'Inspect service' }).click()
-  await expect(chartService).toHaveValue('search')
+  await chartService.selectOption('search')
+  const comparison = page.getByRole('region', { name: 'Compare date ranges' })
+  const latencyRow = comparison.getByRole('row', { name: /Average daily p95/ })
+  await expect(latencyRow.getByRole('cell').first()).toHaveText('331 ms')
+  await comparison.getByLabel('Baseline start').fill('2026-10-01')
+  await comparison.getByLabel('Baseline end').fill('2026-10-01')
+  await comparison.getByLabel('Comparison start').fill('2026-10-30')
+  await comparison.getByLabel('Comparison end').fill('2026-10-29')
+  await expect(comparison.getByRole('table')).toHaveCount(0)
+  await comparison.getByLabel('Comparison end').fill('2026-10-30')
+  await expect(comparison.getByRole('row', { name: /Error rate/ }).getByRole('cell')).toHaveText([
+    '0.77%', '3.59%', '+2.81 pp',
+  ])
+  await expect(latencyRow.getByRole('cell')).toHaveText(['225 ms', '1,389 ms', '+1,164 ms'])
   const latency = page.getByRole('region', { name: 'p95 latency', exact: true })
   await expect(latency.getByText('1,389 ms', { exact: true })).toBeVisible()
 })
@@ -36,10 +47,17 @@ test('filter to one service and day with a missing latency observation', async (
   await expect(metrics.getByText('$42.26', { exact: true })).toBeVisible()
   await expect(page.getByText('No p95 latency observations in this range.')).toBeVisible()
 
-  await page.getByText('Daily records', { exact: false }).click()
-  const records = page.getByRole('region', { name: 'Daily service records' })
-  await expect(records.getByRole('rowheader')).toHaveCount(1)
-  await expect(records.getByRole('row', { name: /Oct 15/ }).getByRole('cell')).toHaveText([
-    'ap-south-1', '179,434', '425', '—', '$42.26',
+  const comparison = page.getByRole('region', { name: 'Compare date ranges' })
+  await comparison.getByLabel('Comparison start').fill('2026-10-15')
+  await comparison.getByLabel('Comparison end').fill('2026-10-15')
+  const comparisonLatency = comparison.getByRole('row', { name: /Average daily p95/ }).getByRole('cell')
+  await expect(comparisonLatency.first()).toHaveText(/ms$/)
+  await expect(comparisonLatency.nth(1)).toHaveText('—')
+  await expect(comparisonLatency.last()).toHaveText('—')
+
+  const breakdown = page.getByRole('region', { name: 'Service metrics' })
+  await expect(breakdown.getByRole('rowheader')).toHaveCount(1)
+  await expect(breakdown.getByRole('row', { name: /auth-api/ }).getByRole('cell')).toHaveText([
+    '179,434', '0.24%', '—', '$42.26', '$0.24',
   ])
 })

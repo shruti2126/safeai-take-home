@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import type { ReactNode, SubmitEvent } from 'react'
 import {
-  Activity, AlertCircle, ArrowDown, ArrowRight, CalendarDays, ChartNoAxesCombined, ChevronDown,
-  CircleDollarSign, Database, Layers3, ListFilter, TriangleAlert,
+  Activity, AlertCircle, ArrowDown, CalendarDays, ChartNoAxesCombined, ChevronDown,
+  CircleDollarSign, Database, Layers3, ListFilter,
 } from 'lucide-react'
+import { PeriodComparison } from './PeriodComparison'
 import { TrendChart } from './TrendChart'
 import {
   dayLabel, getDashboard, getTrendDays, initialFilters, latency, money, number, percent, rangeLabel,
 } from './dashboard'
-import type { Dashboard, Filters, Regression, Sort, UsageRow } from './dashboard'
+import type { Dashboard, Filters, Sort, UsageRow } from './dashboard'
 
 function Select({ label, value, onChange, children }: {
   label: string; value: string; onChange: (value: string) => void; children: ReactNode
@@ -27,7 +28,7 @@ function DateFilter({ available, start, end, onApply }: {
   const [draftEnd, setEnd] = useState(end)
   const invalid = Boolean(draftStart && draftEnd && draftStart > draftEnd)
 
-  function apply(event: FormEvent<HTMLFormElement>) {
+  function apply(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     if (invalid) return
     onApply(draftStart, draftEnd)
@@ -80,22 +81,6 @@ function Metric({ label, value, note, icon, tone }: {
   </article>
 }
 
-function Attention({ insight, onView }: { insight: Regression; onView: () => void }) {
-  const previousP95 = insight.previous_avg_daily_p95_ms
-  const currentP95 = insight.recent_avg_daily_p95_ms
-  return <article className="attention">
-    <div className="attention-icon"><TriangleAlert size={20} aria-hidden="true" /></div>
-    <div className="attention-copy">
-      <p className="attention-label">Attention needed</p>
-      <h2><span>{insight.service}</span> error rate increased</h2>
-      <p>Error rate rose from <strong>{percent(insight.previous_error_rate)}</strong> to <strong>{percent(insight.recent_error_rate)}</strong>
-        {previousP95 !== null && currentP95 !== null && <>, and average daily p95 went from <strong>{latency(previousP95)}</strong> to <strong>{latency(currentP95)}</strong></>}.
-        {' '}Seven days ending {dayLabel(insight.recent_week_end)} vs. the prior seven days.</p>
-    </div>
-    <button className="attention-button" onClick={onView}>Inspect service <ArrowRight size={16} aria-hidden="true" /></button>
-  </article>
-}
-
 const sortOptions = {
   error_rate: 'Highest error rate',
   p95_ms: 'Highest latest p95',
@@ -105,7 +90,6 @@ const sortOptions = {
 function ServiceTable({ data, sort, onSort, selected, onSelect }: {
   data: Dashboard; sort: Sort; onSort: (sort: Sort) => void; selected: string; onSelect: (service: string) => void
 }) {
-  const flagged = new Set(data.insights.map(({ service }) => service))
   function sortedHeading(field: Sort, label: string) {
     return <th scope="col" aria-sort={sort === field ? 'descending' : undefined}>
       <button className={sort === field ? 'sort-active' : ''} onClick={() => onSort(field)}>{label}
@@ -129,9 +113,8 @@ function ServiceTable({ data, sort, onSort, selected, onSelect }: {
           <th scope="row"><button className="service-button" onClick={() => onSelect(service.service)}>
             <span className="service-symbol" aria-hidden="true"><Layers3 size={16} /></span>
             <span>{service.service}<small>{service.regions.join(', ')}</small></span>
-            {flagged.has(service.service) && <span className="flag" title="Regression detected" aria-label="Regression detected"><TriangleAlert size={14} /></span>}
           </button></th>
-          <td>{number(service.requests)}</td><td className={flagged.has(service.service) ? 'flagged-value' : ''}>{percent(service.error_rate)}</td>
+          <td>{number(service.requests)}</td><td>{percent(service.error_rate)}</td>
           <td title={`Observed ${dayLabel(service.latest_date)}`}>{latency(service.latest_p95_ms)}</td>
           <td>{money(service.cost_usd)}</td><td>{money(service.cost_per_1000_requests)}</td>
         </tr>)}</tbody>
@@ -140,26 +123,11 @@ function ServiceTable({ data, sort, onSort, selected, onSelect }: {
   </section>
 }
 
-function DailyRecords({ rows }: { rows: UsageRow[] }) {
-  return <details className="daily-records">
-    <summary><Database size={16} aria-hidden="true" /> Daily records <span>{number(rows.length)}</span>
-      <ChevronDown className="disclosure-arrow" size={16} aria-hidden="true" /></summary>
-    <div className="table-scroll records-scroll" role="region" aria-label="Daily service records" tabIndex={0}>
-      <table><thead><tr><th scope="col">Date</th><th scope="col">Region</th><th scope="col">Requests</th>
-        <th scope="col">Errors</th><th scope="col">p95 latency</th><th scope="col">Cost</th></tr></thead>
-        <tbody>{[...rows].reverse().map((row, index) => <tr key={`${row.date}-${row.region}-${index}`}>
-          <th scope="row"><time dateTime={row.date}>{dayLabel(row.date)}</time></th><td>{row.region}</td>
-          <td>{number(row.requests)}</td><td>{number(row.errors)}</td><td>{latency(row.p95_ms)}</td><td>{money(row.cost_usd)}</td>
-        </tr>)}</tbody>
-      </table>
-    </div>
-  </details>
-}
-
 export function App() {
   const [filters, setFilters] = useState<Filters>(initialFilters)
   const [result, setResult] = useState<{ data: Dashboard; filters: Filters } | null>(null)
   const [failure, setFailure] = useState<Filters | null>(null)
+  const [comparisonRows, setComparisonRows] = useState<UsageRow[]>([])
   const [trendService, setTrendService] = useState('')
   const trendHeading = useRef<HTMLHeadingElement>(null)
   const data = result?.data
@@ -170,7 +138,10 @@ export function App() {
     const controller = new AbortController()
     getDashboard(filters, controller.signal)
       .then((data) => {
-        if (!controller.signal.aborted) setResult({ data, filters })
+        if (controller.signal.aborted) return
+        // Comparison windows can extend beyond the dashboard's date filter.
+        if (!filters.service && !filters.start && !filters.end) setComparisonRows(data.daily_series)
+        setResult({ data, filters })
       })
       .catch(() => {
         if (!controller.signal.aborted) setFailure(filters)
@@ -178,8 +149,9 @@ export function App() {
     return () => controller.abort()
   }, [filters])
 
-  const selected = data?.services.some(({ service }) => service === trendService)
-    ? trendService : data?.insights[0]?.service ?? data?.services[0]?.service ?? ''
+  const serviceOptions = result?.filters.service ? [result.filters.service] : data?.available_services ?? []
+  const selected = serviceOptions.includes(trendService)
+    ? trendService : data?.insights[0]?.service ?? data?.services[0]?.service ?? serviceOptions[0] ?? ''
   const rows = data?.daily_series.filter(({ service }) => service === selected) ?? []
   const days = getTrendDays(rows)
 
@@ -229,21 +201,22 @@ export function App() {
             note={data.kpis.cost_per_1000_requests === null ? 'Cost per 1,000 requests unavailable'
               : `${money(data.kpis.cost_per_1000_requests)} per 1,000 requests with valid cost`} />
         </section>
-        {data.insights.map((insight) => <Attention key={insight.service} insight={insight} onView={() => inspect(insight.service)} />)}
         <section className="panel trends" aria-labelledby="trends-title">
           <div className="panel-heading">
             <div><h2 id="trends-title" ref={trendHeading} tabIndex={-1}>Service trends</h2><p>Daily error rate and p95 latency</p></div>
             {selected && <Select label="Service to chart" value={selected} onChange={setTrendService}>
-              {data.services.map(({ service }) => service).sort().map((service) => <option key={service}>{service}</option>)}
+              {serviceOptions.map(service => <option key={service}>{service}</option>)}
             </Select>}
           </div>
-          {rows.length ? <>
-            <div className="chart-pair" key={`${selected}:${days[0].date}:${days.at(-1)?.date}`}>
-              <TrendChart title="Error rate" tone="violet" points={days.map(({ date, errorRate }) => ({ date, value: errorRate }))} format={percent} step={0.0025} />
-              <TrendChart title="p95 latency" tone="teal" points={days.map(({ date, p95 }) => ({ date, value: p95 }))} format={latency} step={50} />
-            </div>
-            <DailyRecords key={selected} rows={rows} />
-          </> : <div className="panel-empty"><ChartNoAxesCombined size={22} aria-hidden="true" /><p>No daily observations match these filters.</p></div>}
+          {selected && data.available_dates.start && data.available_dates.end && <PeriodComparison
+            key={`${data.available_dates.start}:${data.available_dates.end}`}
+            bounds={{ start: data.available_dates.start, end: data.available_dates.end }}
+            rows={comparisonRows.filter(row => row.service === selected)}
+          />}
+          {rows.length ? <div className="chart-pair" key={`${selected}:${days[0].date}:${days.at(-1)?.date}`}>
+            <TrendChart title="Error rate" tone="violet" points={days.map(({ date, errorRate }) => ({ date, value: errorRate }))} format={percent} step={0.0025} />
+            <TrendChart title="p95 latency" tone="teal" points={days.map(({ date, p95 }) => ({ date, value: p95 }))} format={latency} step={50} />
+          </div> : <div className="panel-empty"><ChartNoAxesCombined size={22} aria-hidden="true" /><p>No daily observations match these filters.</p></div>}
         </section>
         <ServiceTable data={data} sort={result.filters.sort} selected={selected} onSelect={inspect}
           onSort={(sort) => setFilters((current) => current.sort === sort ? current : { ...current, sort })} />
