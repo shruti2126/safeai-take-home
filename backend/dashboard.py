@@ -50,12 +50,20 @@ class DateRange:
 
 
 @dataclass
+class UsageAvailability:
+    service: str
+    date: date
+    usage_data_missing: bool
+
+
+@dataclass
 class Dashboard:
     available_services: list[str]
     available_dates: DateRange
     kpis: Metrics
     services: list[ServiceSummary]
     daily_series: list[UsageRow]
+    usage_availability: list[UsageAvailability]
     insights: list[Regression]
     data_quality_warnings: list[str]
 
@@ -123,6 +131,18 @@ def detect_regression(service: str, rows: list[UsageRow], end: date) -> Regressi
     )
 
 
+def get_usage_availability(
+    rows: list[UsageRow], services: list[str], start: date, end: date,
+) -> list[UsageAvailability]:
+    observed = {(row.service, row.date) for row in rows}
+    days = (start + timedelta(days=offset) for offset in range((end - start).days + 1))
+    return [
+        UsageAvailability(service=service, date=day, usage_data_missing=(service, day) not in observed)
+        for day in days
+        for service in services
+    ]
+
+
 def build_dashboard(
     dataset: Dataset,
     service: str | None,
@@ -148,10 +168,19 @@ def build_dashboard(
         return (-value if value is not None else float("inf"), summary.service)
 
     summaries.sort(key=sort_key)
+    available_services = sorted({row.service for row in dataset.rows})
+    availability = []
     insights = []
     if dataset.rows:
+        earliest = dataset.rows[0].date
         latest = dataset.rows[-1].date
-        date_range = DateRange(dataset.rows[0].date, latest)
+        date_range = DateRange(earliest, latest)
+        availability = get_usage_availability(
+            rows,
+            [name for name in available_services if service is None or name == service],
+            max(start or earliest, earliest),
+            min(end or latest, latest),
+        )
         if rows:
             insight_end = min(end, latest) if end is not None else latest
             for name, group in grouped.items():
@@ -163,11 +192,12 @@ def build_dashboard(
         date_range = DateRange(None, None)
 
     return Dashboard(
-        available_services=sorted({row.service for row in dataset.rows}),
+        available_services=available_services,
         available_dates=date_range,
         kpis=summarize(rows),
         services=summaries,
         daily_series=rows,
+        usage_availability=availability,
         insights=insights,
         data_quality_warnings=dataset.warnings,
     )

@@ -51,7 +51,9 @@ The two tests use the assignment dataset. Playwright starts and stops Vite on po
 ## Reading the metrics
 
 - The dataset quality panel lists records the API deduplicated or excluded, as well as missing latency and invalid cost. A dash represents an unavailable value.
-- Daily error rates divide total errors by total requests for that service and day. The latency chart leaves gaps for missing observations or days with multiple regional p95 values, since separate percentiles cannot be combined into a service-wide p95.
+- Daily error rates divide total errors by total requests for that service and day. A day with multiple regional p95 values has no observed service-wide p95, since separate percentiles cannot be combined.
+- In the date-range comparison charts, diamonds mark missing values estimated from available measurements in the preceding seven calendar days. Points with no measurements in that window remain gaps. Period summaries use only observed values.
+- The API's `usage_availability` lists a `usage_data_missing` flag for each service and date in the requested range within the dataset. The comparison warns when a selected date has no usage record for that service. Missing usage can indicate downtime or a telemetry gap. A valid zero-traffic record or a record missing only latency does not trigger the warning.
 - The regression callout uses the API’s comparison of two complete seven-day windows within the selected range.
 
 With more time, I would add a linked date cursor to the two charts so an operator can compare error rate and latency for the same day in one gesture.

@@ -18,7 +18,7 @@ test('compare service costs and select two custom periods for search', async ({ 
   await chartService.selectOption('search')
   const comparison = page.getByRole('region', { name: 'Compare date ranges' })
   const latencyRow = comparison.getByRole('row', { name: /Average daily p95/ })
-  await expect(latencyRow.getByRole('cell').first()).toHaveText('331 ms')
+  await expect(latencyRow.getByRole('cell').first()).toHaveText('245 ms')
   await comparison.getByLabel('Baseline start').fill('2026-10-01')
   await comparison.getByLabel('Baseline end').fill('2026-10-01')
   await comparison.getByLabel('Comparison start').fill('2026-10-30')
@@ -28,15 +28,28 @@ test('compare service costs and select two custom periods for search', async ({ 
   await expect(comparison.getByRole('alert')).toContainText('Check the selected date ranges')
   await comparison.getByLabel('Comparison end').fill('2026-10-30')
   const errorRow = comparison.getByRole('row', { name: /Error rate/ })
-  await expect(errorRow.getByRole('cell')).toHaveText(['0.77%', '3.59%', /^\+[\d,.]+%$/])
-  await expect(latencyRow.getByRole('cell')).toHaveText(['225 ms', '1,389 ms', /^\+[\d,.]+%$/])
-  await expect(comparison.locator('.comparison-change-increase')).toHaveCount(2)
+  await expect(errorRow.getByRole('cell')).toHaveText(['0.77%', '3.59%', '+364.3%'])
+  await expect(latencyRow.getByRole('cell')).toHaveText(['225 ms', '1,389 ms', '+517.3%'])
+  for (const row of [errorRow, latencyRow]) {
+    await expect(row.locator('.comparison-change-increase .lucide-arrow-up')).toBeVisible()
+  }
 
   await comparison.getByLabel('Baseline start').fill('2026-10-30')
   await comparison.getByLabel('Baseline end').fill('2026-10-30')
   await comparison.getByLabel('Comparison start').fill('2026-10-01')
   await comparison.getByLabel('Comparison end').fill('2026-10-01')
-  await expect(comparison.locator('.comparison-change-decrease')).toHaveCount(2)
+  await expect(errorRow.getByRole('cell').last()).toHaveText('-78.5%')
+  await expect(latencyRow.getByRole('cell').last()).toHaveText('-83.8%')
+  for (const row of [errorRow, latencyRow]) {
+    await expect(row.locator('.comparison-change-decrease .lucide-arrow-down')).toBeVisible()
+  }
+
+  await comparison.getByLabel('Comparison end').fill('2026-10-30')
+  await comparison.getByLabel('Comparison start').fill('2026-10-30')
+  for (const row of [errorRow, latencyRow]) {
+    await expect(row.getByRole('cell').last()).toHaveText('0.0%')
+    await expect(row.getByRole('cell').last().locator('svg')).toHaveCount(0)
+  }
 
   const latencyComparison = comparison.getByRole('region', { name: 'Daily p95 latency comparison' })
   await expect(latencyComparison.locator('.comparison-point')).toHaveCount(2)
@@ -61,6 +74,19 @@ test('compare service costs and select two custom periods for search', async ({ 
   await expect(latencyComparison.getByText('238 ms', { exact: true })).toBeVisible()
   await expect(latencyComparison.getByText('Outside range', { exact: true })).toBeVisible()
 
+  await comparison.getByLabel('Baseline end').fill('2026-10-23')
+  await comparison.getByLabel('Baseline start').fill('2026-10-15')
+  await comparison.getByLabel('Comparison start').fill('2026-10-24')
+  const dayPicker = comparison.getByLabel('Inspect day', { exact: true })
+  await dayPicker.selectOption({ label: 'Day 7 · Baseline Oct 21 / Comparison Oct 30' })
+  const errorBaseline = errorComparison.locator('.comparison-readouts .comparison-series-baseline')
+  await expect(errorBaseline.getByText('0.99%', { exact: true })).toBeVisible()
+  await dayPicker.selectOption({ label: 'Day 1 · Baseline Oct 15 / Comparison Oct 24' })
+  await expect(errorBaseline.getByText('0.55%', { exact: true })).toBeVisible()
+  const latencyBaseline = latencyComparison.locator('.comparison-readouts .comparison-series-baseline')
+  await expect(latencyBaseline.getByText('258 ms', { exact: true })).toBeVisible()
+  await expect(latencyBaseline.getByText('Estimated', { exact: true })).toHaveCount(0)
+
   await page.getByText('Trends for dashboard filters', { exact: true }).click()
   const latency = page.getByRole('region', { name: 'p95 latency', exact: true })
   await expect(latency.getByText('1,389 ms', { exact: true })).toBeVisible()
@@ -82,25 +108,105 @@ test('filter to one service and day with a missing latency observation', async (
   await expect(page.getByText('No p95 latency observations in this range.')).toBeVisible()
 
   const comparison = page.getByRole('region', { name: 'Compare date ranges' })
-  await comparison.getByLabel('Comparison start').fill('2026-10-15')
-  await comparison.getByLabel('Comparison end').fill('2026-10-15')
+  for (const label of ['Baseline start', 'Baseline end', 'Comparison start', 'Comparison end']) {
+    await expect(comparison.getByLabel(label)).toHaveValue('2026-10-15')
+  }
+  await comparison.getByLabel('Baseline start').fill('2026-10-14')
+  await expect(comparison.getByRole('status').filter({ hasText: 'Missing usage data' })).toHaveCount(0)
   const comparisonLatency = comparison.getByRole('row', { name: /Average daily p95/ }).getByRole('cell')
   await expect(comparisonLatency.first()).toHaveText(/ms$/)
   await expect(comparisonLatency.nth(1)).toHaveText('—')
   await expect(comparisonLatency.last()).toHaveText('—')
+  const latencyChart = comparison.getByRole('region', { name: 'Daily p95 latency comparison' })
+  const comparisonReadout = latencyChart.locator('.comparison-readouts .comparison-series-comparison')
+  await expect(comparisonReadout.getByText('Oct 15', { exact: true })).toBeVisible()
+  await expect(comparisonReadout.getByText('98 ms', { exact: true })).toBeVisible()
+  await expect(comparisonReadout.getByText('Estimated', { exact: true })).toBeVisible()
 
   await comparison.getByLabel('Comparison start').fill('2026-10-14')
   await comparison.getByLabel('Comparison end').fill('2026-10-16')
-  const latencyChart = comparison.getByRole('region', { name: 'Daily p95 latency comparison' })
-  await expect(latencyChart.locator('.comparison-line.comparison-series-comparison')).toHaveAttribute('d', /^M[^L]+M[^L]+$/)
-  await latencyChart.getByRole('group', { name: /Use arrow keys/ }).press('ArrowRight')
-  const readouts = latencyChart.locator('.comparison-readouts')
-  await expect(readouts.getByText('Oct 15', { exact: true })).toBeVisible()
-  await expect(readouts.getByText('No observation', { exact: true })).toBeVisible()
+  await expect(latencyChart.locator('.comparison-line.comparison-series-comparison')).toHaveAttribute('d', /^M[^ML]+ L[^ML]+ L[^ML]+$/)
+  await expect(latencyChart.locator('.comparison-point.comparison-series-comparison.is-estimated')).toHaveCount(1)
+  await expect(comparisonReadout.getByText('92 ms', { exact: true })).toBeVisible()
+  await expect(comparisonReadout.getByText('Estimated', { exact: true })).toHaveCount(0)
+  await comparison.getByLabel('Inspect day', { exact: true }).selectOption('1')
+  await expect(comparisonReadout.getByText('Oct 15', { exact: true })).toBeVisible()
+  await expect(comparisonReadout.getByText('98 ms', { exact: true })).toBeVisible()
+  await expect(comparisonLatency.nth(1)).toHaveText('97 ms')
 
   const breakdown = page.getByRole('region', { name: 'Service metrics' })
   await expect(breakdown.getByRole('rowheader')).toHaveCount(1)
   await expect(breakdown.getByRole('row', { name: /auth-api/ }).getByRole('cell')).toHaveText([
     '179,434', '0.24%', '—', '$42.26', '$0.24',
   ])
+})
+
+test('flags missing usage for the selected service and comparison dates', async ({ page, request }) => {
+  const response = await request.get('/api/dashboard?service=web-gateway&start=2026-10-18&end=2026-10-19')
+  expect(response.ok()).toBe(true)
+  const { usage_availability, daily_series } = await response.json()
+  expect(usage_availability).toEqual([
+    { service: 'web-gateway', date: '2026-10-18', usage_data_missing: false },
+    { service: 'web-gateway', date: '2026-10-19', usage_data_missing: true },
+  ])
+  expect(daily_series.map((row: { date: string }) => row.date)).toEqual(['2026-10-18'])
+
+  await page.goto('/')
+  await page.getByLabel('Service to chart').selectOption('web-gateway')
+  const comparison = page.getByRole('region', { name: 'Compare date ranges' })
+  const warning = comparison.getByRole('status').filter({ hasText: 'Missing usage data' })
+  await expect(warning).toContainText('Missing usage data for web-gateway. Investigation required.')
+  await expect(warning.locator('dt')).toHaveText(['Comparison'])
+  await expect(warning.locator('dd')).toHaveText(['Oct 19, 2026'])
+
+  await comparison.getByLabel('Baseline end').fill('2026-10-19')
+  await comparison.getByLabel('Comparison start').fill('2026-10-19')
+  await comparison.getByLabel('Comparison end').fill('2026-10-19')
+  await expect(warning.locator('dt')).toHaveText(['Baseline', 'Comparison'])
+  await expect(warning.locator('dd')).toHaveText(['Oct 19, 2026', 'Oct 19, 2026'])
+
+  await page.getByLabel('Service to chart').selectOption('auth-api')
+  await expect(warning).toHaveCount(0)
+  await page.getByLabel('Service to chart').selectOption('web-gateway')
+  await comparison.getByLabel('Baseline end').fill('2026-10-23')
+  await comparison.getByLabel('Baseline start').fill('2026-10-20')
+  await comparison.getByLabel('Comparison end').fill('2026-10-20')
+  await comparison.getByLabel('Comparison start').fill('2026-10-20')
+  await expect(warning).toHaveCount(0)
+})
+
+test('resets comparison dates and the chart cursor from the top-level filters', async ({ page }) => {
+  await page.goto('/')
+  const comparison = page.getByRole('region', { name: 'Compare date ranges' })
+  const baselineStart = comparison.getByLabel('Baseline start')
+  const baselineEnd = comparison.getByLabel('Baseline end')
+  const comparisonStart = comparison.getByLabel('Comparison start')
+  const comparisonEnd = comparison.getByLabel('Comparison end')
+  const dateRange = page.getByLabel('Date range', { exact: true })
+
+  await baselineStart.fill('2026-10-08')
+  await dateRange.click()
+  await page.getByLabel('Start date').fill('2026-10-13')
+  await page.getByLabel('End date').fill('2026-10-15')
+  await expect(baselineStart).toHaveValue('2026-10-08')
+  await page.getByRole('button', { name: 'Apply', exact: true }).click()
+  await expect(baselineStart).toHaveValue('2026-10-13')
+  await expect(baselineEnd).toHaveValue('2026-10-14')
+  await expect(comparisonStart).toHaveValue('2026-10-15')
+  await expect(comparisonEnd).toHaveValue('2026-10-15')
+
+  await baselineStart.fill('2026-10-12')
+  const dayPicker = comparison.getByLabel('Inspect day', { exact: true })
+  await dayPicker.selectOption('1')
+  await page.getByLabel('Filter by service').selectOption('auth-api')
+  await expect(page.getByLabel('Service to chart')).toHaveValue('auth-api')
+  await expect(baselineStart).toHaveValue('2026-10-13')
+  await expect(dayPicker).toHaveValue('0')
+
+  await dateRange.click()
+  await page.getByRole('button', { name: 'Full range', exact: true }).click()
+  await expect(baselineStart).toHaveValue('2026-10-01')
+  await expect(baselineEnd).toHaveValue('2026-10-15')
+  await expect(comparisonStart).toHaveValue('2026-10-16')
+  await expect(comparisonEnd).toHaveValue('2026-10-30')
 })

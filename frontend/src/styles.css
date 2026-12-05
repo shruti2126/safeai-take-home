@@ -104,8 +104,11 @@ h1 { font-size: clamp(2rem, 4vw, 2.625rem); letter-spacing: -.055em; line-height
 .comparison-warning > svg { margin-top: 1px; color: #c24d26; }
 .comparison-warning strong { display: block; font-size: 13px; }
 .comparison-warning p { margin-top: 3px; font-size: 12px; line-height: 1.5; }
-.comparison-note { display: flex; align-items: flex-start; gap: 7px; font-size: 13px; margin-bottom: 8px; color: var(--muted); }
-.comparison-note svg { color: #637597; }
+.comparison-usage-warning { margin-bottom: 12px; }
+.comparison-usage-warning dl { display: grid; gap: 4px; margin: 8px 0 0; font-size: 12px; }
+.comparison-usage-warning dl > div { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 8px; }
+.comparison-usage-warning dt { font-weight: 700; }
+.comparison-usage-warning dd { margin: 0; }
 .period-comparison table { background: white; }
 .comparison-change { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .comparison-change-increase { color: #b42318; }
@@ -146,13 +149,16 @@ h1 { font-size: clamp(2rem, 4vw, 2.625rem); letter-spacing: -.055em; line-height
 .chart-empty { min-height: 130px; display: grid; align-content: center; text-align: center; color: var(--muted); font-size: 13px; }
 
 .comparison-charts { padding: 16px 14px; margin-bottom: 16px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); }
+.comparison-charts .chart-pair { padding: 0; }
+.comparison-day-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; margin-bottom: 14px; color: var(--muted); font-size: 12px; font-weight: 650; }
+.comparison-day-picker select { min-width: 0; max-width: 100%; min-height: 34px; padding: 3px 7px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: #253653; }
 .comparison-chart .chart-heading { margin-bottom: 7px; }
 .comparison-chart h4 { font-size: 13px; }
 .comparison-chart .chart-body { height: 135px; }
 .comparison-series-baseline { --series-color: #5e47cd; --series-dash: 5 4; }
 .comparison-series-comparison { --series-color: #147c73; --series-dash: none; }
 .comparison-readouts { display: flex; flex-wrap: wrap; gap: 5px 14px; margin-bottom: 15px; color: var(--muted); font-size: 11px; }
-.comparison-readouts > div { display: inline-flex; align-items: baseline; gap: 5px; }
+.comparison-readouts > div { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 3px 5px; }
 .comparison-readouts strong { color: #253653; font-variant-numeric: tabular-nums; }
 .comparison-series-key { align-self: center; width: 16px; border-top: 2px solid var(--series-color); }
 .comparison-series-baseline .comparison-series-key { border-top-style: dashed; }
@@ -164,9 +170,14 @@ h1 { font-size: clamp(2rem, 4vw, 2.625rem); letter-spacing: -.055em; line-height
 .comparison-point { position: absolute; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; }
 .comparison-point.comparison-series-baseline { width: 9px; height: 9px; border: 1.5px solid var(--series-color); background: var(--surface); }
 .comparison-point.comparison-series-comparison { width: 5px; height: 5px; background: var(--series-color); }
+.comparison-estimate-key, .comparison-point.is-estimated { width: 8px; height: 8px; border: 1.5px solid var(--series-color, var(--muted)); border-radius: 1px; background: var(--surface); }
+.comparison-point.is-estimated { transform: translate(-50%, -50%) rotate(45deg); }
 .comparison-point.is-active { scale: 1.25; }
 .comparison-chart .chart-dates { margin-inline: calc(var(--scale-width) + 7px) 7px; }
 .comparison-chart .chart-dates.single-day { justify-content: center; }
+.comparison-estimate-badge { padding: 1px 4px; border-radius: 4px; background: #eef1f7; font-weight: 650; }
+.comparison-estimate-note { display: flex; align-items: baseline; gap: 7px; margin: 10px 0 0; color: var(--muted); font-size: 11px; line-height: 1.4; }
+.comparison-estimate-key { flex-shrink: 0; transform: rotate(45deg); }
 
 .filtered-trends { border-top: 1px solid var(--border); }
 .filtered-trends .chart-pair { margin-top: 10px; }
