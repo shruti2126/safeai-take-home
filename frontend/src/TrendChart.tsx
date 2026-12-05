@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { dayLabel } from './dashboard'
+import { dayLabel, getChartTicks } from './dashboard'
 
 interface ChartProps {
   title: string
@@ -11,9 +11,7 @@ interface ChartProps {
 
 export function TrendChart({ title, tone, points, format, step }: ChartProps) {
   const [active, setActive] = useState<number | null>(null)
-  const highest = Math.max(0, ...points.map(({ value }) => value ?? 0))
-  const interval = Math.max(step, Math.ceil(highest / (step * 3)) * step)
-  const ticks = [3, 2, 1, 0].map((i) => i * interval)
+  const ticks = getChartTicks(points.map(({ value }) => value), step)
   const latest = points.at(-1)
   const selected = active === null ? latest : points[active]
   const hasData = points.some(({ value }) => value !== null)

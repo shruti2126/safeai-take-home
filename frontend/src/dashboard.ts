@@ -83,7 +83,7 @@ export function rangeLabel(start: string | null, end: string | null) {
   return dateRange.formatRange(new Date(start), new Date(end))
 }
 
-export function getTrendDays(rows: UsageRow[]) {
+export function getTrendDays(rows: UsageRow[], range?: { start: string; end: string }) {
   const byDate = new Map<string, UsageRow[]>()
   for (const row of rows) {
     const sameDay = byDate.get(row.date) ?? []
@@ -91,11 +91,11 @@ export function getTrendDays(rows: UsageRow[]) {
     byDate.set(row.date, sameDay)
   }
   const dates = [...byDate.keys()].sort()
-  if (!dates.length) return []
+  if (!range && !dates.length) return []
 
   const days = []
-  const current = new Date(dates[0])
-  const last = new Date(dates[dates.length - 1])
+  const current = new Date(range?.start ?? dates[0])
+  const last = new Date(range?.end ?? dates[dates.length - 1])
   while (current <= last) {
     const date = current.toISOString().slice(0, 10)
     const observations = byDate.get(date) ?? []
@@ -109,4 +109,10 @@ export function getTrendDays(rows: UsageRow[]) {
     current.setUTCDate(current.getUTCDate() + 1)
   }
   return days
+}
+
+export function getChartTicks(values: (number | null)[], step: number) {
+  const highest = values.reduce<number>((max, value) => Math.max(max, value ?? 0), 0)
+  const interval = Math.max(step, Math.ceil(highest / (step * 3)) * step)
+  return [3, 2, 1, 0].map(index => index * interval)
 }

@@ -213,10 +213,14 @@ export function App() {
             bounds={{ start: data.available_dates.start, end: data.available_dates.end }}
             rows={comparisonRows.filter(row => row.service === selected)}
           />}
-          {rows.length ? <div className="chart-pair" key={`${selected}:${days[0].date}:${days.at(-1)?.date}`}>
-            <TrendChart title="Error rate" tone="violet" points={days.map(({ date, errorRate }) => ({ date, value: errorRate }))} format={percent} step={0.0025} />
-            <TrendChart title="p95 latency" tone="teal" points={days.map(({ date, p95 }) => ({ date, value: p95 }))} format={latency} step={50} />
-          </div> : <div className="panel-empty"><ChartNoAxesCombined size={22} aria-hidden="true" /><p>No daily observations match these filters.</p></div>}
+          <details className="filtered-trends">
+            <summary><ChartNoAxesCombined size={16} aria-hidden="true" /> Trends for dashboard filters
+              <ChevronDown className="disclosure-arrow" size={16} aria-hidden="true" /></summary>
+            {rows.length ? <div className="chart-pair" key={`${selected}:${days[0].date}:${days.at(-1)?.date}`}>
+              <TrendChart title="Error rate" tone="violet" points={days.map(({ date, errorRate }) => ({ date, value: errorRate }))} format={percent} step={0.0025} />
+              <TrendChart title="p95 latency" tone="teal" points={days.map(({ date, p95 }) => ({ date, value: p95 }))} format={latency} step={50} />
+            </div> : <p className="panel-empty">No daily observations match these filters.</p>}
+          </details>
         </section>
         <ServiceTable data={data} sort={result.filters.sort} selected={selected} onSelect={inspect}
           onSort={(sort) => setFilters((current) => current.sort === sort ? current : { ...current, sort })} />
