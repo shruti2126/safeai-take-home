@@ -33,6 +33,12 @@ export interface UsageRow {
   cost_usd: number | null
 }
 
+export interface UsageAvailability {
+  service: string
+  date: string
+  usage_data_missing: boolean
+}
+
 export interface Regression {
   service: string
   previous_error_rate: number
@@ -48,6 +54,7 @@ export interface Dashboard {
   kpis: Metrics
   services: ServiceSummary[]
   daily_series: UsageRow[]
+  usage_availability: UsageAvailability[]
   insights: Regression[]
   data_quality_warnings: string[]
 }
@@ -83,7 +90,19 @@ export function rangeLabel(start: string | null, end: string | null) {
   return dateRange.formatRange(new Date(start), new Date(end))
 }
 
-export function getTrendDays(rows: UsageRow[]) {
+interface TrendDay {
+  date: string
+  errorRate: number | null
+  p95: number | null
+}
+
+export interface ComparisonPoint {
+  date: string
+  value: number | null
+  estimated?: true
+}
+
+export function getTrendDays(rows: UsageRow[], range?: { start: string; end: string }): TrendDay[] {
   const byDate = new Map<string, UsageRow[]>()
   for (const row of rows) {
     const sameDay = byDate.get(row.date) ?? []
@@ -91,11 +110,11 @@ export function getTrendDays(rows: UsageRow[]) {
     byDate.set(row.date, sameDay)
   }
   const dates = [...byDate.keys()].sort()
-  if (!dates.length) return []
+  if (!range && !dates.length) return []
 
   const days = []
-  const current = new Date(dates[0])
-  const last = new Date(dates[dates.length - 1])
+  const current = new Date(range?.start ?? dates[0])
+  const last = new Date(range?.end ?? dates[dates.length - 1])
   while (current <= last) {
     const date = current.toISOString().slice(0, 10)
     const observations = byDate.get(date) ?? []
@@ -109,4 +128,33 @@ export function getTrendDays(rows: UsageRow[]) {
     current.setUTCDate(current.getUTCDate() + 1)
   }
   return days
+}
+
+export function getComparisonPoints(
+  days: TrendDay[], history: ReadonlyMap<string, TrendDay>, metric: 'errorRate' | 'p95',
+): ComparisonPoint[] {
+  return days.map(day => {
+    const { date } = day
+    const value = day[metric]
+    if (value !== null) return { date, value }
+
+    let sum = 0
+    let count = 0
+    const previous = new Date(date)
+    for (let offset = 0; offset < 7; offset++) {
+      previous.setUTCDate(previous.getUTCDate() - 1)
+      const observed = history.get(previous.toISOString().slice(0, 10))?.[metric]
+      if (observed == null) continue
+      sum += observed
+      count++
+    }
+
+    return count ? { date, value: sum / count, estimated: true } : { date, value: null }
+  })
+}
+
+export function getChartTicks(values: (number | null)[], step: number) {
+  const highest = values.reduce<number>((max, value) => Math.max(max, value ?? 0), 0)
+  const interval = Math.max(step, Math.ceil(highest / (step * 3)) * step)
+  return [3, 2, 1, 0].map(index => index * interval)
 }

@@ -9,7 +9,7 @@ import { TrendChart } from './TrendChart'
 import {
   dayLabel, getDashboard, getTrendDays, initialFilters, latency, money, number, percent, rangeLabel,
 } from './dashboard'
-import type { Dashboard, Filters, Sort, UsageRow } from './dashboard'
+import type { Dashboard, Filters, Sort } from './dashboard'
 
 function Select({ label, value, onChange, children }: {
   label: string; value: string; onChange: (value: string) => void; children: ReactNode
@@ -127,7 +127,7 @@ export function App() {
   const [filters, setFilters] = useState<Filters>(initialFilters)
   const [result, setResult] = useState<{ data: Dashboard; filters: Filters } | null>(null)
   const [failure, setFailure] = useState<Filters | null>(null)
-  const [comparisonRows, setComparisonRows] = useState<UsageRow[]>([])
+  const [comparisonData, setComparisonData] = useState<Pick<Dashboard, 'daily_series' | 'usage_availability'> | null>(null)
   const [trendService, setTrendService] = useState('')
   const trendHeading = useRef<HTMLHeadingElement>(null)
   const data = result?.data
@@ -140,7 +140,9 @@ export function App() {
       .then((data) => {
         if (controller.signal.aborted) return
         // Comparison windows can extend beyond the dashboard's date filter.
-        if (!filters.service && !filters.start && !filters.end) setComparisonRows(data.daily_series)
+        if (!filters.service && !filters.start && !filters.end) {
+          setComparisonData({ daily_series: data.daily_series, usage_availability: data.usage_availability ?? [] })
+        }
         setResult({ data, filters })
       })
       .catch(() => {
@@ -208,15 +210,25 @@ export function App() {
               {serviceOptions.map(service => <option key={service}>{service}</option>)}
             </Select>}
           </div>
-          {selected && data.available_dates.start && data.available_dates.end && <PeriodComparison
-            key={`${data.available_dates.start}:${data.available_dates.end}`}
+          {selected && comparisonData && data.available_dates.start && data.available_dates.end && <PeriodComparison
+            key={`${data.available_dates.start}:${data.available_dates.end}:${result.filters.service}:${result.filters.start}:${result.filters.end}`}
             bounds={{ start: data.available_dates.start, end: data.available_dates.end }}
-            rows={comparisonRows.filter(row => row.service === selected)}
+            initialRange={{
+              start: result.filters.start || data.available_dates.start,
+              end: result.filters.end || data.available_dates.end,
+            }}
+            service={selected}
+            rows={comparisonData.daily_series.filter(row => row.service === selected)}
+            availability={comparisonData.usage_availability.filter(day => day.service === selected)}
           />}
-          {rows.length ? <div className="chart-pair" key={`${selected}:${days[0].date}:${days.at(-1)?.date}`}>
-            <TrendChart title="Error rate" tone="violet" points={days.map(({ date, errorRate }) => ({ date, value: errorRate }))} format={percent} step={0.0025} />
-            <TrendChart title="p95 latency" tone="teal" points={days.map(({ date, p95 }) => ({ date, value: p95 }))} format={latency} step={50} />
-          </div> : <div className="panel-empty"><ChartNoAxesCombined size={22} aria-hidden="true" /><p>No daily observations match these filters.</p></div>}
+          <details className="filtered-trends">
+            <summary><ChartNoAxesCombined size={16} aria-hidden="true" /> Trends for dashboard filters
+              <ChevronDown className="disclosure-arrow" size={16} aria-hidden="true" /></summary>
+            {rows.length ? <div className="chart-pair" key={`${selected}:${days[0].date}:${days.at(-1)?.date}`}>
+              <TrendChart title="Error rate" tone="violet" points={days.map(({ date, errorRate }) => ({ date, value: errorRate }))} format={percent} step={0.0025} />
+              <TrendChart title="p95 latency" tone="teal" points={days.map(({ date, p95 }) => ({ date, value: p95 }))} format={latency} step={50} />
+            </div> : <p className="panel-empty">No daily observations match these filters.</p>}
+          </details>
         </section>
         <ServiceTable data={data} sort={result.filters.sort} selected={selected} onSelect={inspect}
           onSort={(sort) => setFilters((current) => current.sort === sort ? current : { ...current, sort })} />
