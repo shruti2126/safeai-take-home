@@ -24,11 +24,18 @@ test('compare service costs and select two custom periods for search', async ({ 
   await comparison.getByLabel('Comparison start').fill('2026-10-30')
   await comparison.getByLabel('Comparison end').fill('2026-10-29')
   await expect(comparison.getByRole('table')).toHaveCount(0)
+  await expect(comparison.getByRole('alert')).toContainText('Check the selected date ranges')
   await comparison.getByLabel('Comparison end').fill('2026-10-30')
-  await expect(comparison.getByRole('row', { name: /Error rate/ }).getByRole('cell')).toHaveText([
-    '0.77%', '3.59%', '+2.81 pp',
-  ])
-  await expect(latencyRow.getByRole('cell')).toHaveText(['225 ms', '1,389 ms', '+1,164 ms'])
+  const errorRow = comparison.getByRole('row', { name: /Error rate/ })
+  await expect(errorRow.getByRole('cell')).toHaveText(['0.77%', '3.59%', /^\+[\d,.]+%$/])
+  await expect(latencyRow.getByRole('cell')).toHaveText(['225 ms', '1,389 ms', /^\+[\d,.]+%$/])
+  await expect(comparison.locator('.comparison-change-increase')).toHaveCount(2)
+
+  await comparison.getByLabel('Baseline start').fill('2026-10-30')
+  await comparison.getByLabel('Baseline end').fill('2026-10-30')
+  await comparison.getByLabel('Comparison start').fill('2026-10-01')
+  await comparison.getByLabel('Comparison end').fill('2026-10-01')
+  await expect(comparison.locator('.comparison-change-decrease')).toHaveCount(2)
   const latency = page.getByRole('region', { name: 'p95 latency', exact: true })
   await expect(latency.getByText('1,389 ms', { exact: true })).toBeVisible()
 })

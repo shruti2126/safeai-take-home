@@ -84,13 +84,33 @@ h1 { font-size: clamp(2rem, 4vw, 2.625rem); letter-spacing: -.055em; line-height
 .metric-note { color: var(--muted); margin-top: 8px; font-size: 12px; line-height: 1.45; }
 
 
-.period-comparison { margin: 0 20px 20px; padding: 14px; border: 1px solid var(--border); border-radius: 9px; background: #fafbfe; }
+.period-comparison { margin: 0 20px 20px; padding: 18px; border: 1px solid var(--border); border-radius: 12px; background: #fafbfe; }
+.comparison-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .period-comparison h3 { font-size: 15px; }
-.comparison-fields { display: flex; flex-wrap: wrap; gap: 12px 24px; margin: 12px 0; }
-.comparison-range { padding: 0; border: 0; margin: 0; min-width: 0; }
-.comparison-range legend { margin-bottom: 5px; font-size: 13px; font-weight: 650; }
-.comparison-note { font-size: 13px; margin-bottom: 8px; color: var(--muted); }
+.comparison-heading > div > p { color: var(--muted); font-size: 12px; line-height: 1.5; margin-top: 5px; }
+.comparison-callout { display: flex; align-items: flex-start; gap: 8px; max-width: 420px; padding: 10px 12px; border: 1px solid #dcd7ff; border-radius: 9px; background: #f2f0ff; color: #4636a4; font-size: 12px; line-height: 1.5; }
+.comparison-callout svg { margin-top: 1px; }
+.comparison-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 16px 0; }
+.comparison-range { min-width: 0; padding: 12px; border: 1px solid #dfe5ef; border-radius: 10px; background: white; box-shadow: 0 2px 6px #18233b0a; transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease; }
+.comparison-range:hover { border-color: #b7c1d5; box-shadow: 0 6px 16px #18233b12; transform: translateY(-1px); }
+.comparison-range:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px #503bd01c, 0 5px 14px #18233b12; }
+.comparison-range legend { padding: 0 4px; font-size: 13px; font-weight: 700; }
+.comparison-range .date-inputs { gap: 12px; }
+.comparison-range .date-inputs label { flex: 1 1 0; min-width: 0; }
+.comparison-range .date-inputs input { width: 100%; min-width: 0; min-height: 38px; padding: 7px 8px; background: #fff; transition: border-color .18s ease, box-shadow .18s ease; }
+.comparison-range .date-inputs input:hover { border-color: #aebbd2; }
+.comparison-range .date-inputs input:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px #503bd01c; }
+.comparison-warning { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1px solid #f0c5a5; border-radius: 9px; background: #fff7ed; color: #8d321d; }
+.comparison-warning > svg { margin-top: 1px; color: #c24d26; }
+.comparison-warning strong { display: block; font-size: 13px; }
+.comparison-warning p { margin-top: 3px; font-size: 12px; line-height: 1.5; }
+.comparison-note { display: flex; align-items: flex-start; gap: 7px; font-size: 13px; margin-bottom: 8px; color: var(--muted); }
+.comparison-note svg { color: #637597; }
 .period-comparison table { background: white; }
+.comparison-change { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.comparison-change-increase { color: #b42318; }
+.comparison-change-decrease { color: #16734a; }
+.comparison-change-neutral { color: var(--muted); font-weight: 550; }
 
 .panel { min-width: 0; overflow: hidden; }
 .panel-heading { display: flex; justify-content: space-between; align-items: center; padding: 18px 20px; gap: 12px; }
@@ -197,6 +217,16 @@ thead button:hover, .sort-active { color: var(--accent); }
   .service-symbol { display: none; }
 }
 
+@media (max-width: 760px) {
+  .comparison-heading { flex-direction: column; }
+  .comparison-callout { max-width: none; }
+  .comparison-fields { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+}
+
 @media (max-width: 360px) {
   .panel-heading { flex-wrap: wrap; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .comparison-range, .comparison-range .date-inputs input { transition: none; }
 }
